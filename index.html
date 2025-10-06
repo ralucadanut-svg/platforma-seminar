@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Platformă Seminar Sociologie</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .prose textarea {
+            width: 100%;
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            border: 1px solid #D1D5DB;
+        }
+        .prose input {
+             width: 100%;
+             padding: 0.5rem;
+             border-radius: 0.375rem;
+             border: 1px solid #D1D5DB;
+        }
+        .toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 100;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            opacity: 0;
+            transition: opacity 0.5s, visibility 0.5s;
+        }
+        .toast.show {
+            visibility: visible;
+            opacity: 1;
+        }
+        /* Custom scrollbar for answer columns */
+        .answer-column::-webkit-scrollbar {
+            width: 8px;
+        }
+        .answer-column::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .answer-column::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        .answer-column::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <!-- Main Application Container -->
+    <div id="app" class="container mx-auto p-4 md:p-6 max-w-7xl">
+
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-900">Seminar de Sociologie Generală</h1>
+            <p class="text-md text-gray-600 mt-2">O platformă interactivă pentru lecturi și răspunsuri</p>
+        </header>
+
+        <!-- View Switcher -->
+        <div class="flex justify-center space-x-4 mb-8 bg-gray-200 p-2 rounded-lg max-w-md mx-auto">
+            <button id="showStudentViewBtn" class="px-6 py-2 rounded-md text-sm font-medium bg-white text-blue-600 shadow-sm">Panou Student</button>
+            <button id="showAdminViewBtn" class="px-6 py-2 rounded-md text-sm font-medium text-gray-700">Panou Profesor</button>
+        </div>
+        
+        <!-- Loading Indicator -->
+        <div id="loading" class="text-center py-10 hidden">
+            <p class="text-gray-500">Se încarcă datele...</p>
+        </div>
+
+        <!-- Student View -->
+        <div id="studentView">
+            <div class="bg-white p-6 rounded-xl shadow-md max-w-4xl mx-auto">
+                <h2 class="text-2xl font-semibold mb-4">Panou Student</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label for="seminarSelect" class="block text-sm font-medium text-gray-700">Selectează Seminarul:</label>
+                        <select id="seminarSelect" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+                            <option>Alege un seminar pentru a începe</option>
+                        </select>
+                    </div>
+
+                    <div id="seminarDetails" class="hidden prose max-w-none prose-indigo">
+                        <hr class="my-6">
+                        <h3 class="text-xl font-semibold">Teme de lectură:</h3>
+                        <p id="readingMaterial" class="bg-gray-100 p-3 rounded-md"></p>
+                        
+                        <h3 class="text-xl font-semibold mt-6">Întrebări:</h3>
+                        <form id="answerForm" class="space-y-6">
+                            <div id="questionsContainer"></div>
+                             <div>
+                                <label for="studentName" class="block text-sm font-medium text-gray-700">Numele și Prenumele tău:</label>
+                                <input type="text" id="studentName" required placeholder="ex: Popescu Ion" class="mt-1">
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out">Trimite Răspunsurile</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Student Summary View -->
+        <div id="studentSummaryView" class="hidden">
+            <div class="bg-white p-6 rounded-xl shadow-md">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-semibold">Rezumat Răspunsuri Seminar</h2>
+                    <button id="backToStudentViewBtn" class="bg-gray-200 text-gray-800 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition duration-150">← Înapoi la Seminare</button>
+                </div>
+                <div id="studentSummaryContainer" class="mt-6">
+                     <p class="text-gray-500 text-center">Se încarcă rezumatul...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin View -->
+        <div id="adminView" class="hidden">
+            <div class="bg-white p-6 rounded-xl shadow-md">
+                <!-- Create Seminar Section -->
+                <div class="mb-10 max-w-4xl mx-auto">
+                    <h2 class="text-2xl font-semibold mb-4 border-b pb-2">Creează un Seminar Nou</h2>
+                    <form id="createSeminarForm" class="space-y-4 mt-4">
+                        <div>
+                            <label for="seminarTitle" class="block text-sm font-medium text-gray-700">Titlu Seminar:</label>
+                            <input type="text" id="seminarTitle" placeholder="ex: Seminar 1: Introducere în Sociologie" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500" required>
+                        </div>
+                        <div>
+                            <label for="seminarReading" class="block text-sm font-medium text-gray-700">Material de citit:</label>
+                            <textarea id="seminarReading" rows="2" placeholder="ex: Anthony Giddens - 'Sociologie', paginile 15-40" class="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-blue-500 focus:border-blue-500" required></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Întrebări:</label>
+                            <div id="adminQuestionsContainer" class="space-y-2 mt-1">
+                                <input type="text" name="question" class="block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3" placeholder="Întrebarea 1" required>
+                            </div>
+                            <button type="button" id="addQuestionBtn" class="mt-2 text-sm text-blue-600 hover:text-blue-800 font-medium">+ Adaugă o altă întrebare</button>
+                        </div>
+                        <button type="submit" class="w-full bg-green-600 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 ease-in-out">Salvează Seminarul</button>
+                    </form>
+                </div>
+
+                <!-- View Answers Section (reverted to simple list) -->
+                <div>
+                     <h2 class="text-2xl font-semibold mb-4 border-b pb-2 max-w-4xl mx-auto">Răspunsuri Primite</h2>
+                    <div class="mt-4 max-w-4xl mx-auto">
+                        <label for="answerFilterSelect" class="block text-sm font-medium text-gray-700">Filtrează după Seminar:</label>
+                        <select id="answerFilterSelect" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md">
+                            <option value="all">Vezi toate răspunsurile</option>
+                        </select>
+                    </div>
+                    <div id="answersContainer" class="space-y-6 mt-6 max-w-4xl mx-auto">
+                        <p class="text-gray-500">Nu există răspunsuri de afișat.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Login Modal -->
+        <div id="adminLoginModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center z-50">
+             <div class="bg-white p-8 rounded-lg shadow-xl w-full max-w-sm">
+                <h3 class="text-xl font-semibold mb-4">Autentificare Profesor</h3>
+                <p class="text-sm text-gray-600 mb-4">Introduceți parola pentru a accesa panoul de administrare.</p>
+                <form id="adminLoginForm">
+                    <input type="password" id="adminPassword" class="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="Parolă" required>
+                    <div class="flex justify-end space-x-2 mt-6">
+                         <button type="button" id="cancelLoginBtn" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300">Anulează</button>
+                        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">Intră</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Toast Notification -->
+        <div id="toast" class="toast">Mesaj</div>
+
+    </div>
+
+    <!-- Firebase SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, getDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- CONFIG & INITIALIZATION ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "DEMO", authDomain: "DEMO", projectId: "DEMO" };
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-sociology-app';
+        
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const seminarsCollection = collection(db, `/artifacts/${appId}/public/data/seminars`);
+        const answersCollection = collection(db, `/artifacts/${appId}/public/data/answers`);
+
+        // --- STATE ---
+        let seminars = [];
+        let answers = [];
+        let currentSeminarForSummary = null;
+
+        // --- UI ELEMENTS ---
+        const loadingEl = document.getElementById('loading');
+        const studentView = document.getElementById('studentView');
+        const adminView = document.getElementById('adminView');
+        const studentSummaryView = document.getElementById('studentSummaryView');
+        const showStudentViewBtn = document.getElementById('showStudentViewBtn');
+        const showAdminViewBtn = document.getElementById('showAdminViewBtn');
+        const adminLoginModal = document.getElementById('adminLoginModal');
+        const seminarSelect = document.getElementById('seminarSelect');
+        const answerFilterSelect = document.getElementById('answerFilterSelect');
+        const seminarDetails = document.getElementById('seminarDetails');
+        const backToStudentViewBtn = document.getElementById('backToStudentViewBtn');
+        
+        // --- AUTHENTICATION ---
+        async function authenticate() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Authentication failed:", error);
+                showToast("Eroare de autentificare.", 'error');
+            }
+        }
+
+        // --- TOAST NOTIFICATION ---
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast show ${type === 'error' ? 'bg-red-500' : 'bg-green-500'}`;
+            setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+        }
+
+        // --- VIEW MANAGEMENT ---
+        function switchView(view) {
+            studentView.classList.add('hidden');
+            adminView.classList.add('hidden');
+            studentSummaryView.classList.add('hidden');
+
+            if (view === 'admin') {
+                adminView.classList.remove('hidden');
+                showAdminViewBtn.classList.add('bg-white', 'text-blue-600', 'shadow-sm');
+                showStudentViewBtn.classList.remove('bg-white', 'text-blue-600', 'shadow-sm');
+            } else { // 'student'
+                studentView.classList.remove('hidden');
+                showStudentViewBtn.classList.add('bg-white', 'text-blue-600', 'shadow-sm');
+                showAdminViewBtn.classList.remove('bg-white', 'text-blue-600', 'shadow-sm');
+            }
+        }
+
+        // --- DATA RENDERING ---
+        function renderSeminars() {
+            seminarSelect.innerHTML = '<option value="">Alege un seminar...</option>';
+            answerFilterSelect.innerHTML = '<option value="all">Vezi toate răspunsurile</option>';
+            seminars.forEach(s => {
+                const option = document.createElement('option');
+                option.value = s.id;
+                option.textContent = s.title;
+                seminarSelect.appendChild(option.cloneNode(true));
+                answerFilterSelect.appendChild(option.cloneNode(true));
+            });
+        }
+
+        function renderAnswers() {
+            const container = document.getElementById('answersContainer');
+            const filterValue = answerFilterSelect.value;
+            
+            const filteredAnswers = (filterValue === 'all') 
+                ? answers 
+                : answers.filter(a => a.seminarId === filterValue);
+
+            if (filteredAnswers.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center">Nu există răspunsuri pentru acest filtru.</p>';
+                return;
+            }
+
+            container.innerHTML = filteredAnswers.map(answer => {
+                const seminar = seminars.find(s => s.id === answer.seminarId);
+                const seminarTitle = seminar ? seminar.title : 'Seminar necunoscut';
+                const answerDate = answer.timestamp ? new Date(answer.timestamp.seconds * 1000).toLocaleString('ro-RO') : 'Dată necunoscută';
+
+                const answersHtml = Object.entries(answer.answers).map(([question, text]) => `
+                    <div class="mt-2">
+                        <p class="font-semibold text-sm text-gray-600">${question}</p>
+                        <p class="text-gray-800 bg-gray-50 p-2 rounded">${text}</p>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="bg-white border border-gray-200 p-4 rounded-lg shadow-sm">
+                        <div class="flex justify-between items-center">
+                           <div>
+                             <p class="font-bold text-lg text-blue-700">${answer.studentName}</p>
+                             <p class="text-xs text-gray-500">Seminar: ${seminarTitle}</p>
+                           </div>
+                           <p class="text-xs text-gray-500">${answerDate}</p>
+                        </div>
+                        <div class="mt-4 space-y-2">${answersHtml}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function renderStudentSummary() {
+            const seminarId = currentSeminarForSummary;
+            const container = document.getElementById('studentSummaryContainer');
+            if (!seminarId) return;
+
+            const seminar = seminars.find(s => s.id === seminarId);
+            if (!seminar || !seminar.questions) {
+                container.innerHTML = '<p class="text-gray-500 text-center">Acest seminar nu are întrebări definite.</p>';
+                return;
+            }
+
+            const seminarAnswers = answers.filter(a => a.seminarId === seminarId);
+            if (seminarAnswers.length === 0) {
+                container.innerHTML = '<p class="text-gray-500 text-center">Niciun răspuns primit încă pentru acest seminar.</p>';
+                return;
+            }
+
+            const groupedByQuestion = {};
+            seminar.questions.forEach(q => {
+                groupedByQuestion[q] = [];
+            });
+
+            seminarAnswers.forEach(answer => {
+                for (const questionText in answer.answers) {
+                    if (groupedByQuestion.hasOwnProperty(questionText)) {
+                        groupedByQuestion[questionText].push({
+                            student: answer.studentName,
+                            text: answer.answers[questionText]
+                        });
+                    }
+                }
+            });
+
+            let html = '<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">';
+            for (const question in groupedByQuestion) {
+                html += `
+                    <div class="bg-gray-100 p-4 rounded-lg flex flex-col">
+                        <h3 class="font-bold text-lg mb-4 text-gray-800 border-b-2 border-gray-300 pb-2">${question}</h3>
+                        <div class="space-y-4 overflow-y-auto answer-column" style="max-height: 500px;">
+                `;
+
+                if (groupedByQuestion[question].length > 0) {
+                    groupedByQuestion[question].forEach(ans => {
+                        html += `
+                            <div class="bg-white p-3 rounded-md shadow-sm">
+                                <p class="font-semibold text-sm text-blue-600">${ans.student}</p>
+                                <p class="mt-1 text-gray-700 whitespace-pre-wrap">${ans.text}</p>
+                            </div>
+                        `;
+                    });
+                } else {
+                     html += `<p class="text-sm text-gray-500 italic">Niciun răspuns pentru această întrebare.</p>`;
+                }
+
+                html += '</div></div>';
+            }
+            html += '</div>';
+
+            container.innerHTML = html;
+        }
+
+        async function displaySeminarQuestions(seminarId) {
+            if (!seminarId) {
+                seminarDetails.classList.add('hidden');
+                return;
+            }
+            seminarDetails.classList.remove('hidden');
+            
+            const seminar = seminars.find(s => s.id === seminarId);
+            if (!seminar) return;
+
+            document.getElementById('readingMaterial').textContent = seminar.reading;
+            const questionsContainer = document.getElementById('questionsContainer');
+            questionsContainer.innerHTML = '';
+            seminar.questions.forEach((q, index) => {
+                const questionEl = document.createElement('div');
+                questionEl.innerHTML = `
+                    <label for="question-${index}" class="block text-sm font-medium text-gray-900">${q}</label>
+                    <textarea id="question-${index}" name="${q}" rows="5" class="mt-1" required placeholder="Scrie răspunsul tău detaliat aici..."></textarea>
+                `;
+                questionsContainer.appendChild(questionEl);
+            });
+        }
+
+        // --- DATA FETCHING (FIRESTORE) ---
+        function fetchSeminars() {
+            loadingEl.classList.remove('hidden');
+            onSnapshot(seminarsCollection, (snapshot) => {
+                seminars = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderSeminars();
+                renderAnswers();
+                loadingEl.classList.add('hidden');
+            }, (error) => {
+                console.error("Error fetching seminars:", error);
+                showToast("Eroare la încărcarea seminarelor.", 'error');
+                loadingEl.classList.add('hidden');
+            });
+        }
+        
+        function fetchAnswers() {
+            onSnapshot(answersCollection, (snapshot) => {
+                answers = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                renderAnswers();
+                if (!studentSummaryView.classList.contains('hidden')) {
+                    renderStudentSummary();
+                }
+            }, (error) => {
+                console.error("Error fetching answers:", error);
+                showToast("Eroare la încărcarea răspunsurilor.", 'error');
+            });
+        }
+
+        // --- EVENT LISTENERS ---
+        showStudentViewBtn.addEventListener('click', () => switchView('student'));
+        backToStudentViewBtn.addEventListener('click', () => switchView('student'));
+        showAdminViewBtn.addEventListener('click', () => adminLoginModal.classList.remove('hidden'));
+        document.getElementById('cancelLoginBtn').addEventListener('click', () => adminLoginModal.classList.add('hidden'));
+
+        document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const password = document.getElementById('adminPassword').value;
+            if (password === 'sociologie2025') {
+                adminLoginModal.classList.add('hidden');
+                document.getElementById('adminPassword').value = '';
+                switchView('admin');
+            } else {
+                showToast('Parolă incorectă!', 'error');
+            }
+        });
+
+        seminarSelect.addEventListener('change', (e) => displaySeminarQuestions(e.target.value));
+        answerFilterSelect.addEventListener('change', renderAnswers);
+
+        document.getElementById('addQuestionBtn').addEventListener('click', () => {
+            const container = document.getElementById('adminQuestionsContainer');
+            const inputCount = container.getElementsByTagName('input').length;
+            const newQuestionInput = document.createElement('input');
+            newQuestionInput.type = 'text';
+            newQuestionInput.name = 'question';
+            newQuestionInput.className = 'block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3';
+            newQuestionInput.placeholder = `Întrebarea ${inputCount + 1}`;
+            newQuestionInput.required = true;
+            container.appendChild(newQuestionInput);
+        });
+
+        document.getElementById('createSeminarForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = document.getElementById('seminarTitle').value;
+            const reading = document.getElementById('seminarReading').value;
+            const questionInputs = document.querySelectorAll('#adminQuestionsContainer input');
+            const questions = Array.from(questionInputs).map(input => input.value).filter(q => q.trim() !== '');
+
+            if (questions.length === 0) {
+                 showToast('Adaugă cel puțin o întrebare.', 'error');
+                 return;
+            }
+
+            try {
+                await addDoc(seminarsCollection, { title, reading, questions });
+                showToast('Seminarul a fost creat cu succes!');
+                e.target.reset();
+                document.getElementById('adminQuestionsContainer').innerHTML = `<input type="text" name="question" class="block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3" placeholder="Întrebarea 1" required>`;
+            } catch (error) {
+                console.error("Error adding seminar: ", error);
+                showToast('A apărut o eroare la salvarea seminarului.', 'error');
+            }
+        });
+        
+        document.getElementById('answerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const seminarId = seminarSelect.value;
+            const studentName = document.getElementById('studentName').value;
+            if (!seminarId || !studentName.trim()) {
+                showToast('Te rog selectează un seminar și introdu numele tău.', 'error');
+                return;
+            }
+            
+            const answersData = {};
+            const textareas = e.target.querySelectorAll('textarea');
+            textareas.forEach(textarea => {
+                answersData[textarea.name] = textarea.value;
+            });
+            
+            try {
+                await addDoc(answersCollection, {
+                    seminarId,
+                    studentName,
+                    answers: answersData,
+                    timestamp: serverTimestamp()
+                });
+                showToast('Răspunsurile tale au fost trimise cu succes!');
+                
+                // Switch to summary view
+                currentSeminarForSummary = seminarId;
+                renderStudentSummary();
+                studentView.classList.add('hidden');
+                studentSummaryView.classList.remove('hidden');
+
+                // Reset form for next time
+                e.target.reset();
+                seminarDetails.classList.add('hidden');
+                seminarSelect.value = '';
+
+            } catch(error) {
+                 console.error("Error adding answers: ", error);
+                showToast('A apărut o eroare la trimiterea răspunsurilor.', 'error');
+            }
+        });
+
+        // --- INITIAL LOAD ---
+        async function startApp() {
+            await authenticate();
+            fetchSeminars();
+            fetchAnswers();
+        }
+
+        startApp();
+
+    </script>
+</body>
+</html>
+
